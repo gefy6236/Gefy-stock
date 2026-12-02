@@ -1,0 +1,24 @@
+{
+  "stocks": [
+    {
+      "symbol": "2330.TW",
+      "name": "台積電 (2330)",
+      "overheat_bias": 8.0
+    },
+    {
+      "symbol": "0050.TW",
+      "name": "元大台灣50 (0050)",
+      "overheat_bias": 5.0
+    },
+    {
+      "symbol": "00981A.TW",
+      "name": "主動統一台股增長 (00981A)",
+      "overheat_bias": 6.0
+    },
+    {
+      "symbol": "00918.TW",
+      "name": "大華優利高填息30 (00918)",
+      "overheat_bias": 4.0
+    }
+  ]
+}
