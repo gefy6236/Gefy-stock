@@ -61,7 +61,7 @@
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h1 class="text-xl sm:text-2xl font-bold tracking-tight">台股追蹤 × 國際形勢戰情室</h1>
-          <span class="text-xs px-2.5 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono">2026-12-01</span>
+          <span class="text-xs px-2.5 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono">2026-12-02</span>
           <button id="theme-toggle" type="button" class="text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer">🌙 深色模式</button>
         </div>
         <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1">
@@ -72,7 +72,7 @@
         <span class="inline-block w-2.5 h-2.5 rounded-full bg-[var(--warning)] shrink-0"></span>
         <span>
           <strong class="text-[var(--warning)]">假突破警戒：</strong>
-          美10年債 <strong>5.06%</strong>、美元台幣 <strong>32.92</strong>，四檔均在季線下，須防短線洗盤
+          美10年債 <strong>5.07%</strong>、美元台幣 <strong>32.96</strong>，四檔均在季線下，須防短線洗盤
         </span>
       </div>
     </header>
@@ -90,11 +90,15 @@
         </div>
       </div>
 
-      <form id="add-stock-form" class="flex flex-col sm:flex-row gap-2 text-xs">
-        <input id="input-symbol" type="text" required placeholder="輸入股票代號（例：2317、00878、NVDA）" class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)] font-mono" />
-        <input id="input-name" type="text" placeholder="股票名稱（選填，例：鴻海）" class="sm:w-48 min-w-0 px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
-        <button type="submit" class="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 cursor-pointer shrink-0">加入追蹤</button>
+      <form id="add-stock-form" class="relative flex flex-col sm:flex-row gap-2 text-xs" novalidate>
+        <div class="relative flex-1 min-w-0">
+          <input id="input-symbol" type="text" autocomplete="off" placeholder="輸入代號或中文名稱搜尋（例：2317、鴻海、00878、NVDA）" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)] font-mono" />
+          <div id="stock-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 max-h-48 overflow-y-auto rounded-lg bg-[var(--card)] border border-[var(--border)] shadow-lg z-30 divide-y divide-[var(--border)]"></div>
+        </div>
+        <input id="input-name" type="text" placeholder="股票名稱（自動帶入或選填）" class="sm:w-48 min-w-0 px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />
+        <button type="submit" class="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 cursor-pointer shrink-0">驗證並加入</button>
       </form>
+      <div id="input-feedback" class="hidden text-xs px-2.5 py-1.5 rounded-lg"></div>
 
       <div id="sync-banner" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--primary)] text-xs">
         <span id="sync-text" class="text-[var(--muted-foreground)]"></span>
@@ -104,9 +108,12 @@
 
     <!-- Target KPI Cards -->
     <section>
-      <div class="flex items-center justify-between mb-2">
-        <h2 class="text-sm font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">核心追蹤標的（點擊切換下方深度分析）</h2>
-        <span class="text-xs text-[var(--muted-foreground)]">日線收盤：2026-11-30（12/01 盤後附註）</span>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">核心追蹤標的（點擊切換分析・右上角 ✕ 可刪除）</h2>
+          <button id="restore-targets-btn" type="button" class="hidden text-xs px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer">↺ 復原已刪除標的</button>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)]">日線最新：2026-12-02（更新於 2026-12-02）</span>
       </div>
       <div id="kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
     </section>
@@ -336,162 +343,11 @@
   </div>
 
   <script>
-    const DATES = ["09-09","09-10","09-11","09-14","09-15","09-16","09-17","09-18","09-21","09-22","09-23","09-24","09-25","09-28","09-29","09-30","10-01","10-02","10-05","10-06","10-07","10-08","10-09","10-12","10-13","10-14","10-15","10-16","10-19","10-20","10-21","10-22","10-23","10-26","10-27","10-28","10-29","10-30","11-02","11-03","11-04","11-05","11-06","11-09","11-10","11-11","11-12","11-13","11-16","11-17","11-18","11-19","11-20","11-23","11-24","11-25","11-26","11-27","11-30","12-01"];
+    const DATES = ["09-10", "09-11", "09-14", "09-15", "09-16", "09-17", "09-18", "09-21", "09-22", "09-23", "09-24", "09-25", "09-28", "09-29", "09-30", "10-01", "10-02", "10-05", "10-06", "10-07", "10-08", "10-09", "10-12", "10-13", "10-14", "10-15", "10-16", "10-19", "10-20", "10-21", "10-22", "10-23", "10-26", "10-27", "10-28", "10-29", "10-30", "11-02", "11-03", "11-04", "11-05", "11-06", "11-09", "11-10", "11-11", "11-12", "11-13", "11-16", "11-17", "11-18", "11-19", "11-20", "11-23", "11-24", "11-25", "11-26", "11-27", "11-30", "12-01", "12-02"];
 
-    const PRICES = {
-      "2330.TW": [2465,2450,2410,2380,2385,2380,2425,2460,2480,2460,2500,2475,2475,2475,2475,2480,2510,2500,2575,2585,2585,2550,2550,2540,2490,2490,2440,2420,2420,2405,2420,2385,2385,2385,2400,2425,2415,2370,2330,2295,2260,2240,2135,2235,2285,2395,2340,2350,2215,2170,2175,2100,2000,2030,2230,2150,2145,2180,2280,2280],
-      "0050.TW": [109.65,109.15,107.7,106.9,106.25,106.9,108.05,109.85,111.35,111.85,112.45,112.4,112.4,112.4,111.3,112.05,112.9,112.8,115.95,116.5,116.05,114.95,114.95,114.8,112.4,113.0,108.9,109.0,108.15,107.25,108.15,106.9,106.9,106.9,106.6,108.65,107.25,104.95,104.1,100.6,99.85,97.15,92.5,97.45,99.7,103.2,100.95,102.5,96.45,94.0,94.1,90.2,84.45,87.0,95.7,90.3,92.85,92.4,96.9,96.9],
-      "00981A.TW": [29.92,29.89,29.44,29.32,28.86,28.33,28.13,29.07,29.57,30.15,30.65,30.85,30.85,30.85,30.31,30.54,31.0,31.44,32.65,32.6,32.26,32.24,32.24,32.3,31.06,31.19,29.4,29.53,29.3,28.73,28.88,28.19,28.19,28.19,27.4,28.65,27.81,26.66,26.57,24.9,25.14,23.05,21.46,23.06,24.27,25.33,24.02,24.7,22.5,21.53,22.05,20.23,18.58,20.04,22.04,20.53,21.89,21.58,23.04,23.04],
-      "00918.TW": [35.46,35.38,35.34,35.51,35.43,35.68,36.25,34.15,34.19,34.1,34.03,33.98,33.98,33.98,33.9,33.89,33.89,33.81,33.89,34.14,34.14,33.97,33.97,34.28,34.36,34.52,34.15,34.53,34.3,34.21,34.55,34.46,34.46,34.46,34.84,34.85,34.71,34.41,34.26,33.48,33.16,32.76,31.7,32.46,32.68,33.12,32.72,33.04,32.06,31.89,31.51,30.6,28.81,28.87,31.38,29.43,30.3,30.18,30.62,30.62],
-      "^SOX": [11931.32,11614.17,11824,11131.28,11175.55,11246.11,11599.49,11921.69,12433.17,12689.82,12534.28,12492.54,12668.93,12465.24,12629.16,12628.62,12829,13136.67,13172.74,13217.82,13066.15,12623.71,12572.42,12236.79,12208.79,11684.38,11581.21,11137.29,11316.34,11283.81,11505.56,10731.98,10779.46,11083.47,11482.5,11684,11518.2,10688.8,10328.33,10600.4,10268.65,9011.14,9390.25,10033.93,9998.33,10564.11,10506.67,10146.32,9610.65,9642.88,9652.8,9419.72,8408.59,9588.05,8832.5,8774.86,8774.86,9186.71,9438.71,9827.47],
-      "^TWII": [47183.36,46940.49,46184.85,45862.52,45511.49,45848.9,46288,47180.75,47718.84,47800.17,48157.29,48024.6,48024.6,48024.6,47631.96,47940.13,48353.49,48475.74,49712.04,49822.55,49806.37,49313.44,49313.44,49301.96,48341.31,48625.83,46969.87,47111.26,46822.08,46292.93,46887.77,46041.43,46041.43,46041.43,46096.23,47035.58,46368.33,45211.83,44920.14,43307.54,42948.91,41574.72,39701.64,41661.7,42711.92,44257.15,43091.87,43675.12,41040.08,40092.11,40194.91,38426.89,36033.29,36811.89,40122.35,38195.43,39151.81,39308.08,41119.55,41119.55],
-      "TSM": [435.36,428.03,433.24,418.01,413.75,417.72,430.26,434.67,445.14,452,446.57,451.15,450.61,452.88,456.94,456.19,459.2,472.78,485.8,482.3,472.2,457.99,453.31,444.35,445.12,430,422.25,412.61,420.22,425.08,431.89,412.35,418.51,424.37,436.87,439.51,431.81,406.13,398.63,404.8,395.75,353.1,375.44,388.62,396.48,413.35,405.49,398.73,373.45,359.69,362.62,352.09,318.71,363.6,349.2,342.34,342.34,353.34,365.37,377.37]
-    };
+    const PRICES = {"2330.TW": [2450.0, 2410.0, 2380.0, 2385.0, 2380.0, 2425.0, 2460.0, 2480.0, 2460.0, 2500.0, 2475.0, 2475.0, 2475.0, 2475.0, 2480.0, 2510.0, 2500.0, 2575.0, 2585.0, 2585.0, 2550.0, 2550.0, 2540.0, 2490.0, 2490.0, 2440.0, 2420.0, 2420.0, 2405.0, 2420.0, 2385.0, 2385.0, 2385.0, 2400.0, 2425.0, 2415.0, 2370.0, 2330.0, 2295.0, 2260.0, 2240.0, 2135.0, 2235.0, 2285.0, 2395.0, 2340.0, 2350.0, 2215.0, 2170.0, 2175.0, 2100.0, 2000.0, 2030.0, 2230.0, 2150.0, 2145.0, 2180.0, 2280.0, 2280.0, 2310.0], "0050.TW": [109.15, 107.7, 106.9, 106.25, 106.9, 108.05, 109.85, 111.35, 111.85, 112.45, 112.4, 112.4, 112.4, 111.3, 112.05, 112.9, 112.8, 115.95, 116.5, 116.05, 114.95, 114.95, 114.8, 112.4, 113.0, 108.9, 109.0, 108.15, 107.25, 108.15, 106.9, 106.9, 106.9, 106.6, 108.65, 107.25, 104.95, 104.1, 100.6, 99.85, 97.15, 92.5, 97.45, 99.7, 103.2, 100.95, 102.5, 96.45, 94.0, 94.1, 90.2, 84.45, 87.0, 95.7, 90.3, 92.85, 92.4, 96.9, 97.9, 97.3], "00981A.TW": [29.89, 29.44, 29.32, 28.86, 28.33, 28.13, 29.07, 29.57, 30.15, 30.65, 30.85, 30.85, 30.85, 30.31, 30.54, 31.0, 31.44, 32.65, 32.6, 32.26, 32.24, 32.24, 32.3, 31.06, 31.19, 29.4, 29.53, 29.3, 28.73, 28.88, 28.19, 28.19, 28.19, 27.4, 28.65, 27.81, 26.66, 26.57, 24.9, 25.14, 23.05, 21.46, 23.06, 24.27, 25.33, 24.02, 24.7, 22.5, 21.53, 22.05, 20.23, 18.58, 20.04, 22.04, 20.53, 21.89, 21.58, 23.04, 23.48, 22.9], "00918.TW": [35.38, 35.34, 35.51, 35.43, 35.68, 36.25, 34.15, 34.19, 34.1, 34.03, 33.98, 33.98, 33.98, 33.9, 33.89, 33.89, 33.81, 33.89, 34.14, 34.14, 33.97, 33.97, 34.28, 34.36, 34.52, 34.15, 34.53, 34.3, 34.21, 34.55, 34.46, 34.46, 34.46, 34.84, 34.85, 34.71, 34.41, 34.26, 33.48, 33.16, 32.76, 31.7, 32.46, 32.68, 33.12, 32.72, 33.04, 32.06, 31.89, 31.51, 30.6, 28.81, 28.87, 31.38, 29.43, 30.3, 30.18, 30.62, 30.64, 30.47], "^TWII": [46940.49, 46184.85, 45862.52, 45511.49, 45848.9, 46288.0, 47180.75, 47718.84, 47800.17, 48157.29, 48024.6, 48024.6, 48024.6, 47631.96, 47940.13, 48353.49, 48475.74, 49712.04, 49822.55, 49806.37, 49313.44, 49313.44, 49301.96, 48341.31, 48625.83, 46969.87, 47111.26, 46822.08, 46292.93, 46887.77, 46041.43, 46041.43, 46041.43, 46096.23, 47035.58, 46368.33, 45211.83, 44920.14, 43307.54, 42948.91, 41574.72, 39701.64, 41661.7, 42711.92, 44257.15, 43091.87, 43675.12, 41040.08, 40092.11, 40194.91, 38426.89, 36033.29, 36811.89, 40122.35, 38195.43, 39151.81, 39308.08, 41119.55, 41540.04, 41252.01], "^SOX": [11614.17, 11824.0, 11131.28, 11175.55, 11246.11, 11599.49, 11921.69, 12433.17, 12689.82, 12534.28, 12492.54, 12668.93, 12465.24, 12629.16, 12628.62, 12829.0, 13136.67, 13172.74, 13217.82, 13066.15, 12623.71, 12572.42, 12236.79, 12208.79, 11684.38, 11581.21, 11137.29, 11316.34, 11283.81, 11505.56, 10731.98, 10779.46, 11083.47, 11482.5, 11684.0, 11518.2, 10688.8, 10328.33, 10600.4, 10268.65, 9011.14, 9390.25, 10033.93, 9998.33, 10564.11, 10506.67, 10146.32, 9610.65, 9642.88, 9652.8, 9419.72, 8408.59, 9588.05, 8832.5, 8774.86, 8774.86, 9186.71, 9438.71, 9883.19, 9622.57], "^IXIC": [26081.72, 26333.04, 26186.41, 25981.57, 25978.43, 26418.3, 26522.54, 27122.09, 27244.28, 26936.04, 26939.37, 27068.72, 26820.38, 26797.54, 26861.06, 26871.6, 27190.86, 27477.31, 27599.79, 27538.69, 27193.34, 27366.17, 27245.9, 27204.38, 26692.87, 26713.03, 26140.03, 26430.89, 26424.82, 26702.86, 26008.86, 25955.34, 26169.38, 26477.81, 26549.85, 26184.72, 25437.0, 25164.31, 25372.01, 25736.51, 24315.0, 24579.43, 25253.14, 25065.87, 25466.19, 25366.09, 25136.27, 24509.76, 24328.38, 24429.88, 23879.2, 22617.73, 24089.56, 23733.54, 23585.8, 23585.8, 24129.5, 24479.21, 24800.05, 24623.26], "^GSPC": [7591.7, 7656.98, 7619.98, 7585.73, 7551.81, 7637.76, 7650.5, 7764.7, 7764.64, 7706.03, 7704.13, 7743.41, 7683.69, 7670.84, 7651.54, 7666.45, 7722.72, 7773.95, 7818.93, 7801.77, 7765.36, 7811.54, 7807.24, 7805.45, 7718.94, 7744.06, 7659.44, 7690.73, 7712.57, 7757.17, 7663.43, 7623.68, 7676.77, 7722.6, 7743.98, 7720.39, 7580.07, 7541.4, 7568.92, 7688.62, 7353.73, 7376.86, 7549.94, 7520.93, 7619.38, 7592.4, 7561.67, 7416.59, 7340.53, 7323.63, 7175.83, 6910.39, 7237.17, 7201.09, 7182.78, 7182.78, 7297.49, 7344.73, 7404.2, 7396.82], "TSM": [428.03, 433.24, 418.01, 413.75, 417.72, 430.26, 434.67, 445.14, 452.0, 446.57, 451.15, 450.61, 452.88, 456.94, 456.19, 459.2, 472.78, 485.8, 482.3, 472.2, 457.99, 453.31, 444.35, 445.12, 430.0, 422.25, 412.61, 420.22, 425.08, 431.89, 412.35, 418.51, 424.37, 436.87, 439.51, 431.81, 406.13, 398.63, 404.8, 395.75, 353.1, 375.44, 388.62, 396.48, 413.35, 405.49, 398.73, 373.45, 359.69, 362.62, 352.09, 318.71, 363.6, 349.2, 342.34, 342.34, 353.34, 365.37, 378.32, 370.23], "TWD=X": [31.46, 31.64, 31.68, 31.72, 31.77, 31.86, 31.85, 31.81, 31.74, 31.68, 31.79, 31.81, 31.78, 31.78, 31.85, 31.87, 31.89, 31.83, 31.75, 31.78, 31.85, 31.93, 31.92, 31.93, 32.1, 32.19, 32.33, 32.39, 32.48, 32.58, 32.37, 32.6, 32.57, 32.53, 32.43, 32.38, 32.57, 32.61, 32.59, 32.73, 32.82, 33.11, 32.76, 32.79, 32.95, 32.86, 32.94, 32.88, 32.96, 32.91, 32.93, 33.03, 32.95, 32.85, 32.92, 33.19, 32.92, 32.99, 32.87, 32.96], "^TNX": [4.94, 4.97, 4.96, 5.0, 5.01, 4.95, 5.0, 4.96, 4.97, 5.11, 5.16, 5.18, 5.24, 5.26, 5.29, 5.24, 5.28, 5.31, 5.27, 5.28, 5.23, 5.24, 5.24, 5.22, 5.19, 5.09, 5.1, 5.14, 5.12, 5.15, 4.95, 4.99, 4.99, 4.99, 5.05, 4.99, 4.93, 4.89, 4.95, 4.89, 4.84, 4.86, 4.86, 4.98, 5.0, 5.1, 5.15, 5.12, 5.1, 5.07, 5.05, 4.91, 4.92, 4.9, 4.85, 4.85, 4.94, 4.92, 5.05, 5.07]};
 
-    const TARGETS = [
-      {
-        symbol: "2330.TW", short: "2330 台積電", full: "2330.TW 台積電", close: 2280.0, dec1: "12/01 收 2,280 (0.00%)",
-        c1d: 4.59, c5d: 12.32, c20d: -2.15, c60d: -6.56,
-        ma5: 2197.0, ma20: 2210.5, ma60: 2369.83, bias20: 3.14, rsi: 52.09, macd: "正值 (+11.82)", vol: 62.08,
-        trend: "站上月線・受制季線", score: 66,
-        scoreParts: [
-          { label: "趨勢位階", val: 18, max: 30 },
-          { label: "動能強度", val: 16, max: 20 },
-          { label: "國際順風", val: 16, max: 25 },
-          { label: "波動控管", val: 16, max: 25 }
-        ],
-        corr: { tsm: 0.633, sox: 0.596, ixic: 0.551, twii: 0.940, twd: -0.320 },
-        levels: [
-          "短線支撐：月線 2,210 元 ／ 5MA 2,197 元",
-          "中期壓力：季線 2,370 元",
-          "偏多觸發：帶量站穩季線 2,370 元且外資轉買",
-          "防守條件：收盤跌破 2,200 元且台幣續貶至 33 以上，減碼觀望"
-        ],
-        macro: "四檔中與 TSM ADR (0.633)、費半 (0.596) 連動最強，且對台幣貶值最敏感 (-0.320)。美國 301 關稅對晶片豁免解除最壞風險，但美債殖利率突破 5.06% 暫壓抑外資追價。",
-        kd: "K:65.4 / D:49.9", triggered: "站回 20MA 轉強",
-        dailyStance: "短線反彈・小量試單（防假突破）",
-        dailyAdvice: "已站回月線 (2,210) 且 MACD 正值，但季線 (2,370) 反壓仍在且台幣偏弱；守穩 2,210 可小倉位偏多，季線前不追高，跌破 5MA (2,197) 先減碼。",
-        risePat: "K 值壓至 18–22、月線負乖離 -1.3%～-8.3%（如 7/29 後10日 +9.8%、9/16 後 +5.0%）。",
-        fallPat: "K 值衝上 90+、RSI 近 70 且正乖離 > +4.5%（如 10/06–07 2,585 元後10日 -7.7%）。",
-        backtest: [
-          { sig: "起漲：低檔 KD 金叉 (K<35)", cnt: 10, win: 60.0, r10: 2.68, r20: 7.61, type: "buy" },
-          { sig: "起漲：MACD 翻正＋站 5MA", cnt: 11, win: 63.6, r10: 1.26, r20: 2.00, type: "buy" },
-          { sig: "起漲：站回 20MA 轉強", cnt: 15, win: 53.3, r10: 0.12, r20: 5.29, type: "buy" },
-          { sig: "警戒：跌破 20MA＋MACD轉弱", cnt: 13, win: 38.5, r10: 1.37, r20: 4.42, type: "sell" }
-        ]
-      },
-      {
-        symbol: "0050.TW", short: "0050 元大台灣50", full: "0050.TW 元大台灣50", close: 96.90, dec1: "12/01 收 97.90 (+1.03%)",
-        c1d: 4.87, c5d: 11.38, c20d: -6.92, c60d: -10.65,
-        ma5: 93.63, ma20: 95.41, ma60: 105.01, bias20: 1.56, rsi: 49.09, macd: "正值 (+0.45)", vol: 69.68,
-        trend: "站上月線・受制季線", score: 62,
-        scoreParts: [
-          { label: "趨勢位階", val: 17, max: 30 },
-          { label: "動能強度", val: 14, max: 20 },
-          { label: "國際順風", val: 15, max: 25 },
-          { label: "波動控管", val: 16, max: 25 }
-        ],
-        corr: { tsm: 0.595, sox: 0.593, ixic: 0.525, twii: 0.993, twd: -0.252 },
-        levels: [
-          "短線支撐：月線 95.4 元 ／ 5MA 93.6 元",
-          "中期壓力：季線 105.0 元",
-          "偏多觸發：站穩百元關卡並挑戰季線 105 元",
-          "防守條件：跌破月線 95.4 元且外資連續賣超，暫緩加碼"
-        ],
-        macro: "與加權指數相關度達 0.993，為外資熱錢與台灣科技出口晴雨表。走勢高度貼合台積電與費半，若 12 月 FOMC 偏鷹推升美元，外資調節將直接反映在 0050。",
-        kd: "K:64.5 / D:47.9", triggered: "站回 20MA 轉強",
-        dailyStance: "短線反彈・小量試單（防假突破）",
-        dailyAdvice: "回測顯示 0050 站回 20MA 後 10 日勝率 60%；守穩月線 (95.4) 續抱，靠近季線 (105) 留意調節，跌破 95.4 暫緩加碼。",
-        risePat: "K 值 20–25、月線負乖離 -1%～-9.4%（3/31、5/20、7/30 後10日皆大漲 +14%～+17%）。",
-        fallPat: "RSI > 73、K 值近 90 且正乖離 > +5%（如 2/26 與 10/06 後10日跌 -6.4%～-7.2%）。",
-        backtest: [
-          { sig: "起漲：站回 20MA 轉強", cnt: 10, win: 60.0, r10: 3.60, r20: 4.70, type: "buy" },
-          { sig: "起漲：低檔 KD 金叉 (K<35)", cnt: 8, win: 50.0, r10: 1.73, r20: 6.08, type: "buy" },
-          { sig: "起漲：MACD 翻正＋站 5MA", cnt: 9, win: 44.4, r10: 0.81, r20: 3.39, type: "buy" },
-          { sig: "警戒：跌破 20MA＋MACD轉弱", cnt: 11, win: 36.4, r10: 3.97, r20: 4.88, type: "sell" }
-        ]
-      },
-      {
-        symbol: "00981A.TW", short: "00981A 主動統一", full: "00981A.TW 主動統一台股增長", close: 23.04, dec1: "12/01 收 23.48 (+1.91%)",
-        c1d: 6.77, c5d: 14.97, c20d: -13.29, c60d: -24.14,
-        ma5: 21.82, ma20: 22.50, ma60: 27.32, bias20: 2.41, rsi: 47.83, macd: "正值 (+0.27)", vol: 104.76,
-        trend: "跌深強彈・高波動", score: 54,
-        scoreParts: [
-          { label: "趨勢位階", val: 16, max: 30 },
-          { label: "動能強度", val: 15, max: 20 },
-          { label: "國際順風", val: 14, max: 25 },
-          { label: "波動控管", val: 9, max: 25 }
-        ],
-        corr: { tsm: 0.433, sox: 0.468, ixic: 0.371, twii: 0.938, twd: -0.194 },
-        levels: [
-          "短線支撐：月線 22.50 元 ／ 5MA 21.82 元",
-          "中期壓力：季線 27.32 元",
-          "偏多觸發：美債殖利率回落 5% 下且股價守穩月線",
-          "防守條件：20 日波動率破百 (104.8%)，跌破 22.5 元須嚴控部位"
-        ],
-        macro: "主動重倉 AI 散熱、載板、網通等高成長股，反彈爆發力最強（5 日 +14.97%），但在 10 年債殖利率站上 5.06% 的高利率環境下，估值修正風險顯著大於 0050。",
-        kd: "K:68.7 / D:49.1", triggered: "站回 20MA 轉強",
-        dailyStance: "短線反彈・嚴設停損",
-        dailyAdvice: "右側訊號回測勝率極高 (75%–90%)，但波動率破百且 K 值已逼近 70；守穩月線 (22.50) 可續抱，跌破 5MA (21.82) 務必果斷減碼。",
-        risePat: "切忌左側硬接刀！等「MACD 翻正＋站 5MA」或「站回 20MA」右側確認勝率高達 75%–90%。",
-        fallPat: "K 值 74–93 且月線正乖離 > +8%（如 7/03 後重挫 -19.7%、10/05 後重挫 -12.0%）。",
-        backtest: [
-          { sig: "起漲：MACD 翻正＋站 5MA", cnt: 10, win: 90.0, r10: 4.65, r20: 9.24, type: "buy" },
-          { sig: "起漲：站回 20MA 轉強", cnt: 12, win: 75.0, r10: 6.21, r20: 6.02, type: "buy" },
-          { sig: "起漲：低檔 KD 金叉 (K<35)", cnt: 8, win: 50.0, r10: -1.18, r20: -1.07, type: "buy" },
-          { sig: "警戒：高檔 KD 死叉 (K>70)", cnt: 15, win: 33.3, r10: 2.07, r20: 4.68, type: "sell" }
-        ]
-      },
-      {
-        symbol: "00918.TW", short: "00918 大華高填息", full: "00918.TW 大華優利高填息30", close: 30.62, dec1: "12/01 收 30.64 (+0.07%)",
-        c1d: 1.46, c5d: 6.06, c20d: -10.62, c60d: -13.23,
-        ma5: 30.38, ma20: 31.54, ma60: 33.61, bias20: -2.91, rsi: 43.02, macd: "負值 (-0.06)", vol: 51.71,
-        trend: "月線下整理・防禦型", score: 55,
-        scoreParts: [
-          { label: "趨勢位階", val: 10, max: 30 },
-          { label: "動能強度", val: 10, max: 20 },
-          { label: "國際順風", val: 15, max: 25 },
-          { label: "波動控管", val: 20, max: 25 }
-        ],
-        corr: { tsm: 0.488, sox: 0.483, ixic: 0.461, twii: 0.764, twd: -0.129 },
-        levels: [
-          "短線支撐：5MA 30.38 元 ／ 前低 28.81 元",
-          "短線壓力：月線 31.54 元 ／ 季線 33.61 元",
-          "偏多觸發：帶量突破月線 31.54 元且 MACD 翻正",
-          "防守條件：12/18 除息 1.55 元，適合當作科技股組合的降波動配置"
-        ],
-        macro: "與大盤 (0.764) 及匯率 (-0.129) 連動最低，年化波動僅 51.7%（不到 00981A 一半）。受惠年底高息除息題材，在國際局勢震盪或科技股回檔時具互補防禦力。",
-        kd: "K:44.7 / D:37.8", triggered: "無新交叉（月線下整理）",
-        dailyStance: "弱勢築底・等待站回月線",
-        dailyAdvice: "目前仍在月線 (31.54) 之下且 MACD 為負，不急著追價；等帶量站上 31.54 或 12/18 除息前回測 29 元附近再分批布局。",
-        risePat: "K 值 8–29、RSI 33–47 低檔金叉（如 3/31、7/20 後10日漲 +6.6%～+7.7%）。",
-        fallPat: "RSI > 75、K 值 75–90 且除息前後（如 9/04 與 9/17 後10日跌 -4.8%～-6.5%）。",
-        backtest: [
-          { sig: "起漲：低檔 KD 金叉 (K<35)", cnt: 5, win: 80.0, r10: 0.23, r20: 2.18, type: "buy" },
-          { sig: "起漲：站回 20MA 轉強", cnt: 13, win: 61.5, r10: 0.24, r20: 0.37, type: "buy" },
-          { sig: "起漲：MACD 翻正＋站 5MA", cnt: 8, win: 50.0, r10: -0.58, r20: -0.14, type: "buy" },
-          { sig: "警戒：高檔過熱破 5MA", cnt: 19, win: 42.1, r10: 4.19, r20: 5.70, type: "sell" }
-        ]
-      }
-    ];
-
-    const GLOBALS = [
-      { sym: "^SOX", name: "費城半導體", close: "9,827.47", c1d: 4.12, c60d: -16.26, note: "強彈站回月線" },
-      { sym: "TSM", name: "台積電 ADR", close: "377.37", c1d: 3.28, c60d: -12.02, note: "MACD 翻正" },
-      { sym: "^IXIC", name: "那斯達克", close: "24,757.97", c1d: 1.14, c60d: -6.60, note: "科技股回穩" },
-      { sym: "^GSPC", name: "S&P 500", close: "7,401.29", c1d: 0.77, c60d: -4.11, note: "MACD 翻正" },
-      { sym: "TWD=X", name: "美元／台幣", close: "32.92", c1d: -0.20, c60d: 4.49, note: "偏貶警戒", invert: true },
-      { sym: "^TNX", name: "美10年債殖利率", close: "5.06%", c1d: 2.70, c60d: 5.69, note: "升破5%壓力", invert: true }
-    ];
-
-    const SERIES_META = [
-      { key: "2330.TW", label: "2330 台積電", varName: "--chart-1", dashed: false },
-      { key: "0050.TW", label: "0050 台灣50", varName: "--chart-2", dashed: false },
-      { key: "00981A.TW", label: "00981A 統一主動", varName: "--chart-3", dashed: false },
-      { key: "00918.TW", label: "00918 高填息", varName: "--chart-4", dashed: false },
-      { key: "^SOX", label: "^SOX 費半", varName: "--chart-5", dashed: true },
-      { key: "TSM", label: "TSM ADR", varName: "--chart-6", dashed: true }
-    ];
+    const TARGETS = [{"symbol": "2330.TW", "short": "台積電 (2330)", "full": "2330.TW 台積電 (2330)", "close": 2310.0, "dec1": "最新日線：2026-12-02 (+1.32%)", "c1d": 1.32, "c5d": 7.44, "c20d": 2.21, "c60d": -3.35, "ma5": 2239.0, "ma20": 2212.25, "ma60": 2366.75, "bias20": 4.42, "rsi": 54.04, "macd": "正值 (+23.70)", "vol": 61.71, "trend": "站上月線・受制季線", "score": 64, "scoreParts": [{"label": "趨勢位階", "val": 20, "max": 30}, {"label": "動能強度", "val": 20, "max": 20}, {"label": "國際順風", "val": 8, "max": 25}, {"label": "波動控管", "val": 16, "max": 25}], "corr": {"tsm": 0.634, "sox": 0.594, "ixic": 0.548, "twii": 0.935, "twd": -0.318}, "levels": ["短線支撐：月線 2212.25 ／ 5MA 2239.00", "中期壓力：季線 2366.75", "偏多觸發：帶量站穩 2366.75 且 MACD 維持正值", "防守條件：收盤跌破月線 2212.25（或 5MA 2239.00）須控管部位"], "macro": "近 60 日與 TSM ADR (0.634)、費半 (0.594)、大盤 (0.935) 及美元台幣 (-0.318) 連動。當前美 10 年債 5.07%、美元台幣 32.96，操作須同步留意國際資金與匯率變化。", "kd": "K:77.8 / D:64.1", "triggered": "無新交叉訊號（延續前日結構）", "dailyStance": "短線反彈・小量試單（防假突破）", "dailyAdvice": "已站回月線 (2212.25) 且 MACD 正值，但季線 (2366.75) 反壓仍在且台幣偏弱；守穩 2212.25 可小倉位操作，見季線前不追高，跌破 2239.00 先減碼。", "risePat": "近期低點如 09-16 (K=17.7, RSI=46.2, 後10日 +5.04%)；", "fallPat": "近期高點如 11-11 (K=60.8, RSI=52.7, 後10日 -10.23%)；", "backtest": [{"sig": "起漲：MACD翻正且站5MA", "cnt": 10, "win": 60.0, "r10": 0.93, "r20": 2.26, "type": "buy"}, {"sig": "起漲：站回20MA轉強", "cnt": 15, "win": 53.3, "r10": 0.12, "r20": 5.29, "type": "buy"}, {"sig": "起漲：低檔KD黃金交叉(K<35)", "cnt": 10, "win": 60.0, "r10": 2.56, "r20": 7.54, "type": "buy"}, {"sig": "警戒：跌破20MA且MACD轉弱", "cnt": 13, "win": 38.5, "r10": 1.37, "r20": 4.42, "type": "sell"}]}, {"symbol": "0050.TW", "short": "元大台灣50 (0050)", "full": "0050.TW 元大台灣50 (0050)", "close": 97.3, "dec1": "最新日線：2026-12-02 (-0.61%)", "c1d": -0.61, "c5d": 7.75, "c20d": -2.55, "c60d": -8.38, "ma5": 95.47, "ma20": 95.15, "ma60": 104.72, "bias20": 2.26, "rsi": 49.56, "macd": "正值 (+0.99)", "vol": 68.81, "trend": "站上月線・受制季線", "score": 64, "scoreParts": [{"label": "趨勢位階", "val": 20, "max": 30}, {"label": "動能強度", "val": 20, "max": 20}, {"label": "國際順風", "val": 8, "max": 25}, {"label": "波動控管", "val": 16, "max": 25}], "corr": {"tsm": 0.59, "sox": 0.584, "ixic": 0.522, "twii": 0.993, "twd": -0.261}, "levels": ["短線支撐：月線 95.15 ／ 5MA 95.47", "中期壓力：季線 104.72", "偏多觸發：帶量站穩 104.72 且 MACD 維持正值", "防守條件：收盤跌破月線 95.15（或 5MA 95.47）須控管部位"], "macro": "近 60 日與 TSM ADR (0.590)、費半 (0.584)、大盤 (0.993) 及美元台幣 (-0.261) 連動。當前美 10 年債 5.07%、美元台幣 32.96，操作須同步留意國際資金與匯率變化。", "kd": "K:75.8 / D:62.7", "triggered": "無新交叉訊號（延續前日結構）", "dailyStance": "短線反彈・小量試單（防假突破）", "dailyAdvice": "已站回月線 (95.15) 且 MACD 正值，但季線 (104.72) 反壓仍在且台幣偏弱；守穩 95.15 可小倉位操作，見季線前不追高，跌破 95.47 先減碼。", "risePat": "近期低點如 07-30 (K=20.5, RSI=31.1, 後10日 +14.12%)；", "fallPat": "近期高點如 10-06 (K=89.5, RSI=73.7, 後10日 -7.17%)；", "backtest": [{"sig": "起漲：MACD翻正且站5MA", "cnt": 9, "win": 44.4, "r10": 0.81, "r20": 3.39, "type": "buy"}, {"sig": "起漲：站回20MA轉強", "cnt": 10, "win": 60.0, "r10": 3.6, "r20": 4.7, "type": "buy"}, {"sig": "起漲：低檔KD黃金交叉(K<35)", "cnt": 8, "win": 50.0, "r10": 1.73, "r20": 6.08, "type": "buy"}, {"sig": "警戒：跌破20MA且MACD轉弱", "cnt": 11, "win": 36.4, "r10": 3.97, "r20": 4.88, "type": "sell"}]}, {"symbol": "00981A.TW", "short": "主動統一台股增長 (00981A)", "full": "00981A.TW 主動統一台股增長 (00981A)", "close": 22.9, "dec1": "最新日線：2026-12-02 (-2.47%)", "c1d": -2.47, "c5d": 11.54, "c20d": -8.91, "c60d": -21.39, "ma5": 22.58, "ma20": 22.31, "ma60": 27.12, "bias20": 2.63, "rsi": 47.4, "macd": "正值 (+0.44)", "vol": 103.03, "trend": "跌深強彈・高波動", "score": 57, "scoreParts": [{"label": "趨勢位階", "val": 20, "max": 30}, {"label": "動能強度", "val": 20, "max": 20}, {"label": "國際順風", "val": 8, "max": 25}, {"label": "波動控管", "val": 9, "max": 25}], "corr": {"tsm": 0.426, "sox": 0.454, "ixic": 0.367, "twii": 0.937, "twd": -0.207}, "levels": ["短線支撐：月線 22.31 ／ 5MA 22.58", "中期壓力：季線 27.12", "偏多觸發：帶量站穩 27.12 且 MACD 維持正值", "防守條件：收盤跌破月線 22.31（或 5MA 22.58）須控管部位"], "macro": "近 60 日與 TSM ADR (0.426)、費半 (0.454)、大盤 (0.937) 及美元台幣 (-0.207) 連動。當前美 10 年債 5.07%、美元台幣 32.96，操作須同步留意國際資金與匯率變化。", "kd": "K:76.7 / D:64.3", "triggered": "無新交叉訊號（延續前日結構）", "dailyStance": "短線反彈・小量試單（防假突破）", "dailyAdvice": "已站回月線 (22.31) 且 MACD 正值，但季線 (27.12) 反壓仍在且台幣偏弱；守穩 22.31 可小倉位操作，見季線前不追高，跌破 22.58 先減碼。", "risePat": "近期低點如 09-17 (K=17.0, RSI=41.3, 後10日 +16.07%)；", "fallPat": "近期高點如 10-05 (K=93.3, RSI=69.5, 後10日 -12.01%)；", "backtest": [{"sig": "起漲：MACD翻正且站5MA", "cnt": 7, "win": 85.7, "r10": 4.65, "r20": 9.0, "type": "buy"}, {"sig": "起漲：站回20MA轉強", "cnt": 12, "win": 75.0, "r10": 6.21, "r20": 6.02, "type": "buy"}, {"sig": "起漲：低檔KD黃金交叉(K<35)", "cnt": 7, "win": 42.9, "r10": -1.92, "r20": -3.17, "type": "buy"}, {"sig": "警戒：跌破20MA且MACD轉弱", "cnt": 12, "win": 33.3, "r10": 7.28, "r20": 10.3, "type": "sell"}]}, {"symbol": "00918.TW", "short": "大華優利高填息30 (00918)", "full": "00918.TW 大華優利高填息30 (00918)", "close": 30.47, "dec1": "最新日線：2026-12-02 (-0.55%)", "c1d": -0.55, "c5d": 3.53, "c20d": -8.11, "c60d": -14.07, "ma5": 30.44, "ma20": 31.26, "ma60": 33.45, "bias20": -2.53, "rsi": 42.26, "macd": "正值 (+0.04)", "vol": 51.27, "trend": "月線下整理", "score": 57, "scoreParts": [{"label": "趨勢位階", "val": 13, "max": 30}, {"label": "動能強度", "val": 17, "max": 20}, {"label": "國際順風", "val": 8, "max": 25}, {"label": "波動控管", "val": 19, "max": 25}], "corr": {"tsm": 0.48, "sox": 0.478, "ixic": 0.46, "twii": 0.771, "twd": -0.13}, "levels": ["短線支撐：月線 31.26 ／ 5MA 30.44", "中期壓力：季線 33.45", "偏多觸發：帶量站穩 33.45 且 MACD 維持正值", "防守條件：收盤跌破月線 31.26（或 5MA 30.44）須控管部位"], "macro": "近 60 日與 TSM ADR (0.480)、費半 (0.478)、大盤 (0.771) 及美元台幣 (-0.130) 連動。當前美 10 年債 5.07%、美元台幣 32.96，操作須同步留意國際資金與匯率變化。", "kd": "K:56.1 / D:47.2", "triggered": "MACD翻正+站5MA", "dailyStance": "弱勢築底・等待站回月線", "dailyAdvice": "僅站回 5MA (30.44)、仍在月線 (31.26) 之下，建議觀望為主；須待帶量站上 31.26 且 MACD 翻正再進場。", "risePat": "近期低點如 07-20 (K=28.9, RSI=47.4, 後10日 +6.63%)；", "fallPat": "近期高點如 10-28 (K=72.6, RSI=58.6, 後10日 -4.96%)；", "backtest": [{"sig": "起漲：MACD翻正且站5MA", "cnt": 8, "win": 50.0, "r10": -0.69, "r20": -0.12, "type": "buy"}, {"sig": "起漲：站回20MA轉強", "cnt": 13, "win": 61.5, "r10": 0.24, "r20": 0.37, "type": "buy"}, {"sig": "起漲：低檔KD黃金交叉(K<35)", "cnt": 5, "win": 80.0, "r10": 0.23, "r20": 2.18, "type": "buy"}, {"sig": "警戒：跌破20MA且MACD轉弱", "cnt": 10, "win": 40.0, "r10": 0.54, "r20": 0.66, "type": "sell"}]}];
 
     let activeSeries = new Set(["2330.TW", "0050.TW", "00981A.TW", "00918.TW", "^SOX"]);
     let activeRange = 60;
@@ -523,60 +379,220 @@
       return `觀望控管 (${s})`;
     }
 
+    const STOCK_DIRECTORY = [
+      // 台股熱門個股
+      { symbol: "2330.TW", name: "台積電 (2330)", aliases: ["台積電", "tsmc", "2330"] },
+      { symbol: "2317.TW", name: "鴻海 (2317)", aliases: ["鴻海", "2317", "foxconn"] },
+      { symbol: "2454.TW", name: "聯發科 (2454)", aliases: ["聯發科", "2454", "mediatek"] },
+      { symbol: "2308.TW", name: "台達電 (2308)", aliases: ["台達電", "2308"] },
+      { symbol: "2382.TW", name: "廣達 (2382)", aliases: ["廣達", "2382"] },
+      { symbol: "3231.TW", name: "緯創 (3231)", aliases: ["緯創", "3231"] },
+      { symbol: "6669.TW", name: "緯穎 (6669)", aliases: ["緯穎", "6669"] },
+      { symbol: "2303.TW", name: "聯電 (2303)", aliases: ["聯電", "2303"] },
+      { symbol: "3711.TW", name: "日月光投控 (3711)", aliases: ["日月光", "日月光投控", "3711"] },
+      { symbol: "2357.TW", name: "華碩 (2357)", aliases: ["華碩", "2357"] },
+      { symbol: "2376.TW", name: "技嘉 (2376)", aliases: ["技嘉", "2376"] },
+      { symbol: "3017.TW", name: "奇鋐 (3017)", aliases: ["奇鋐", "3017"] },
+      { symbol: "2345.TW", name: "智邦 (2345)", aliases: ["智邦", "2345"] },
+      { symbol: "3037.TW", name: "欣興 (3037)", aliases: ["欣興", "3037"] },
+      { symbol: "3653.TW", name: "健策 (3653)", aliases: ["健策", "3653"] },
+      { symbol: "2313.TW", name: "華通 (2313)", aliases: ["華通", "2313"] },
+      { symbol: "2344.TW", name: "華邦電 (2344)", aliases: ["華邦電", "2344"] },
+      { symbol: "2408.TW", name: "南亞科 (2408)", aliases: ["南亞科", "2408"] },
+      { symbol: "2881.TW", name: "富邦金 (2881)", aliases: ["富邦金", "2881"] },
+      { symbol: "2882.TW", name: "國泰金 (2882)", aliases: ["國泰金", "2882"] },
+      { symbol: "2891.TW", name: "中信金 (2891)", aliases: ["中信金", "2891"] },
+      { symbol: "2886.TW", name: "兆豐金 (2886)", aliases: ["兆豐金", "2886"] },
+      { symbol: "2884.TW", name: "玉山金 (2884)", aliases: ["玉山金", "2884"] },
+      { symbol: "2412.TW", name: "中華電 (2412)", aliases: ["中華電", "2412"] },
+      { symbol: "2603.TW", name: "長榮 (2603)", aliases: ["長榮", "2603"] },
+      { symbol: "2609.TW", name: "陽明 (2609)", aliases: ["陽明", "2609"] },
+      { symbol: "2002.TW", name: "中鋼 (2002)", aliases: ["中鋼", "2002"] },
+      { symbol: "1216.TW", name: "統一 (1216)", aliases: ["統一", "1216"] },
+      // 台股熱門 ETF
+      { symbol: "0050.TW", name: "元大台灣50 (0050)", aliases: ["0050", "元大台灣50", "台灣50"] },
+      { symbol: "006208.TW", name: "富邦台50 (006208)", aliases: ["006208", "富邦台50"] },
+      { symbol: "0056.TW", name: "元大高股息 (0056)", aliases: ["0056", "元大高股息"] },
+      { symbol: "00878.TW", name: "國泰永續高股息 (00878)", aliases: ["00878", "國泰永續高股息"] },
+      { symbol: "00919.TW", name: "群益台灣精選高息 (00919)", aliases: ["00919", "群益高息"] },
+      { symbol: "00929.TW", name: "復華台灣科技優息 (00929)", aliases: ["00929", "復華科技優息"] },
+      { symbol: "00918.TW", name: "大華優利高填息30 (00918)", aliases: ["00918", "大華優利高填息30"] },
+      { symbol: "00981A.TW", name: "主動統一台股增長 (00981A)", aliases: ["00981a", "統一台股增長", "主動統一"] },
+      { symbol: "00713.TW", name: "元大台灣高息低波 (00713)", aliases: ["00713", "高息低波"] },
+      { symbol: "00940.TW", name: "元大台灣價值高息 (00940)", aliases: ["00940"] },
+      { symbol: "00631L.TW", name: "元大台灣50正2 (00631L)", aliases: ["00631l", "正2", "台灣50正2"] },
+      { symbol: "00757.TW", name: "統一FANG+ (00757)", aliases: ["00757", "fang"] },
+      // 美股熱門個股與 ETF
+      { symbol: "NVDA", name: "NVIDIA (輝達)", aliases: ["nvda", "nvidia", "輝達"] },
+      { symbol: "AAPL", name: "Apple (蘋果)", aliases: ["aapl", "apple", "蘋果"] },
+      { symbol: "MSFT", name: "Microsoft (微軟)", aliases: ["msft", "microsoft", "微軟"] },
+      { symbol: "GOOG", name: "Alphabet / Google", aliases: ["goog", "googl", "google", "谷歌"] },
+      { symbol: "AMZN", name: "Amazon (亞馬遜)", aliases: ["amzn", "amazon", "亞馬遜"] },
+      { symbol: "META", name: "Meta", aliases: ["meta", "fb", "facebook"] },
+      { symbol: "TSLA", name: "Tesla (特斯拉)", aliases: ["tsla", "tesla", "特斯拉"] },
+      { symbol: "AVGO", name: "Broadcom (博通)", aliases: ["avgo", "broadcom", "博通"] },
+      { symbol: "AMD", name: "AMD (超微)", aliases: ["amd", "超微"] },
+      { symbol: "MU", name: "Micron (美光)", aliases: ["mu", "micron", "美光"] },
+      { symbol: "TSM", name: "TSMC ADR (台積電ADR)", aliases: ["tsm", "台積電adr"] },
+      { symbol: "PLTR", name: "Palantir", aliases: ["pltr", "palantir"] },
+      { symbol: "QQQ", name: "Invesco QQQ (那指100)", aliases: ["qqq"] },
+      { symbol: "SPY", name: "SPDR S&P 500 (SPY)", aliases: ["spy"] },
+      { symbol: "VOO", name: "Vanguard S&P 500 (VOO)", aliases: ["voo"] },
+      { symbol: "SOXX", name: "iShares 半導體 ETF (SOXX)", aliases: ["soxx"] }
+    ];
+
     const STORAGE_KEY = "tw_macro_custom_stocks_v1";
+    const HIDDEN_KEY = "tw_macro_hidden_targets_v1";
     let customStocks = [];
-    try {
-      customStocks = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    } catch (_) { customStocks = []; }
+    let hiddenTargets = [];
+    try { customStocks = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch (_) { customStocks = []; }
+    try { hiddenTargets = JSON.parse(localStorage.getItem(HIDDEN_KEY) || "[]"); } catch (_) { hiddenTargets = []; }
 
     function normalizeSym(raw) {
       const s = raw.trim().toUpperCase();
       return /^\d{4,6}[A-Z]?$/.test(s) ? `${s}.TW` : s;
     }
 
-    function saveCustomStocks() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(customStocks)); } catch (_) {}
+    function isValidTickerFormat(sym) {
+      return /^(\d{4,6}[A-Z]?\.(TW|TWO)|[A-Z]{1,5}(-[A-Z])?)$/.test(sym);
+    }
+
+    function findDirectoryMatches(query) {
+      const q = query.trim().toLowerCase();
+      if (!q) return [];
+      return STOCK_DIRECTORY.filter(item =>
+        item.symbol.toLowerCase().includes(q) ||
+        item.name.toLowerCase().includes(q) ||
+        item.aliases.some(a => a.toLowerCase().includes(q))
+      ).slice(0, 8);
+    }
+
+    function showFeedback(msg, kind) {
+      const el = document.getElementById("input-feedback");
+      if (!msg) { el.classList.add("hidden"); return; }
+      const styles = {
+        error: "bg-[var(--background)] border border-[var(--error)] text-[var(--error)]",
+        warn: "bg-[var(--background)] border border-[var(--warning)] text-[var(--warning)]",
+        ok: "bg-[var(--background)] border border-[var(--success)] text-[var(--success)]"
+      };
+      el.className = `text-xs px-2.5 py-1.5 rounded-lg ${styles[kind] || styles.ok}`;
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(customStocks));
+        localStorage.setItem(HIDDEN_KEY, JSON.stringify(hiddenTargets));
+      } catch (_) {}
       renderSyncBanner();
+      const restoreBtn = document.getElementById("restore-targets-btn");
+      if (restoreBtn) restoreBtn.classList.toggle("hidden", hiddenTargets.length === 0);
     }
 
     function renderSyncBanner() {
       const banner = document.getElementById("sync-banner");
       const text = document.getElementById("sync-text");
-      if (!customStocks.length) {
+      if (!customStocks.length && !hiddenTargets.length) {
         banner.classList.add("hidden");
         return;
       }
-      const syms = customStocks.map(x => `${x.symbol}${x.name && x.name !== x.symbol ? '(' + x.name + ')' : ''}`).join("、");
-      text.innerHTML = `已暫存自選標的：<strong class="text-[var(--foreground)]">${syms}</strong>（點右側按鈕複製指令貼回對話，即可抓取 Yahoo Finance 真實行情與 1 年回測分數）`;
+      const parts = [];
+      if (customStocks.length) {
+        const addStr = customStocks.map(x => `${x.symbol}${x.name && x.name !== x.symbol ? '(' + x.name + ')' : ''}`).join("、");
+        parts.push(`新增：<strong class="text-[var(--foreground)]">${addStr}</strong>`);
+      }
+      if (hiddenTargets.length) {
+        parts.push(`移除：<strong class="text-[var(--error)]">${hiddenTargets.join("、")}</strong>`);
+      }
+      text.innerHTML = `清單變更待同步｜${parts.join(" ｜ ")}（點右側複製指令貼回對話即可同步更新）`;
       banner.classList.remove("hidden");
     }
 
-    function addCustomStock(rawSym, rawName) {
-      const sym = normalizeSym(rawSym);
-      if (!sym) return;
-      if (TARGETS.some(t => t.symbol === sym) || customStocks.some(c => c.symbol === sym)) {
-        if (TARGETS.some(t => t.symbol === sym)) {
-          selectedSymbol = sym;
-          renderKPIs();
-          renderDetail();
-        }
-        return;
+    function addCustomStock(rawInput, rawName) {
+      const q = (rawInput || "").trim();
+      if (!q) {
+        showFeedback("❌ 請輸入股票代號或中文名稱！", "error");
+        return false;
       }
-      const name = (rawName || "").trim() || sym;
-      customStocks.push({ symbol: sym, name });
-      saveCustomStocks();
+
+      // 1. Check exact or unique directory match (supports typing Chinese name like "鴻海")
+      const norm = normalizeSym(q);
+      let matched = STOCK_DIRECTORY.find(item =>
+        item.symbol === norm ||
+        item.symbol.replace(".TW", "") === q.toUpperCase() ||
+        item.aliases.some(a => a.toLowerCase() === q.toLowerCase()) ||
+        item.name.toLowerCase() === q.toLowerCase()
+      );
+      if (!matched) {
+        const partial = findDirectoryMatches(q);
+        if (partial.length === 1) matched = partial[0];
+      }
+
+      let finalSym = matched ? matched.symbol : norm;
+      let finalName = (rawName || "").trim() || (matched ? matched.name : finalSym);
+
+      // 2. Reject invalid stock names / garbled input
+      if (!matched && !isValidTickerFormat(finalSym)) {
+        showFeedback(`❌ 找不到匹配的股票「${q}」且代號格式無效！請輸入有效台股代號（4–6碼，如 2317、00878）或美股代號（1–5碼英文字母，如 NVDA），或從下拉建議清單選取。`, "error");
+        return false;
+      }
+
+      // 3. If it was a hidden built-in target, simply restore it!
+      if (hiddenTargets.includes(finalSym)) {
+        hiddenTargets = hiddenTargets.filter(x => x !== finalSym);
+        selectedSymbol = finalSym;
+        saveState();
+        renderKPIs();
+        renderDetail();
+        showFeedback(`✅ 已復原清單中的 ${finalSym}（${finalName}）！`, "ok");
+        return true;
+      }
+
+      if (TARGETS.some(t => t.symbol === finalSym)) {
+        selectedSymbol = finalSym;
+        renderKPIs();
+        renderDetail();
+        showFeedback(`ℹ️ ${finalSym} 已在目前追蹤清單中，已為你切換至該股分析。`, "ok");
+        return true;
+      }
+
+      if (customStocks.some(c => c.symbol === finalSym)) {
+        showFeedback(`ℹ️ ${finalSym} 已在暫存新增清單中。`, "ok");
+        return true;
+      }
+
+      customStocks.push({ symbol: finalSym, name: finalName, verified: Boolean(matched) });
+      saveState();
       renderKPIs();
+
+      if (matched) {
+        showFeedback(`✅ 驗證匹配成功！已加入 ${finalSym}（${finalName}）。`, "ok");
+      } else {
+        showFeedback(`⚠️ 代號格式有效（${finalSym}），但不在內建熱門清單中；同步時後端將透過 Yahoo Finance 再次驗證有效性。`, "warn");
+      }
+      return true;
     }
 
     function renderKPIs() {
       const grid = document.getElementById("kpi-grid");
-      const baseCards = TARGETS.map(t => {
+      const visibleTargets = TARGETS.filter(t => !hiddenTargets.includes(t.symbol));
+
+      // Keep selectedSymbol valid
+      if (visibleTargets.length && !visibleTargets.some(t => t.symbol === selectedSymbol)) {
+        selectedSymbol = visibleTargets[0].symbol;
+      }
+
+      const baseCards = visibleTargets.map(t => {
         const isSel = t.symbol === selectedSymbol;
         return `
-          <button data-sym="${t.symbol}" class="kpi-card text-left p-3.5 rounded-xl bg-[var(--card)] border ${isSel ? 'border-[var(--primary)] ring-1 ring-[var(--primary)]' : 'border-[var(--border)]'} hover:border-[var(--primary)] transition cursor-pointer space-y-2">
-            <div class="flex items-center justify-between gap-2">
+          <div data-sym="${t.symbol}" class="kpi-card relative text-left p-3.5 rounded-xl bg-[var(--card)] border ${isSel ? 'border-[var(--primary)] ring-1 ring-[var(--primary)]' : 'border-[var(--border)]'} hover:border-[var(--primary)] transition cursor-pointer space-y-2">
+            <div class="flex items-center justify-between gap-1.5">
               <span class="font-bold text-sm truncate">${t.short}</span>
-              <span class="text-xs px-2 py-0.5 rounded-full font-mono ${scoreBadgeClass(t.score)}">${scoreLabel(t.score)}</span>
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="text-xs px-2 py-0.5 rounded-full font-mono ${scoreBadgeClass(t.score)}">${scoreLabel(t.score)}</span>
+                <button type="button" data-rm-base="${t.symbol}" class="rm-base text-xs px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer" title="從列表移除">✕</button>
+              </div>
             </div>
             <div class="flex items-baseline justify-between">
               <span class="text-xl font-bold font-mono">${t.close.toLocaleString("en-US", {minimumFractionDigits: t.close >= 1000 ? 0 : 2})}</span>
@@ -587,7 +603,7 @@
               <span class="font-mono">波動 ${t.vol.toFixed(0)}%</span>
             </div>
             <div class="text-xs text-[var(--muted-foreground)] font-mono">${t.dec1}</div>
-          </button>
+          </div>
         `;
       }).join("");
 
@@ -597,7 +613,10 @@
             <span class="font-bold text-sm truncate">${c.name}</span>
             <button type="button" data-rm="${c.symbol}" class="rm-custom text-xs px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer" title="移除">✕</button>
           </div>
-          <div class="text-xs font-mono text-[var(--primary)]">${c.symbol}</div>
+          <div class="flex items-center justify-between text-xs font-mono">
+            <span class="text-[var(--primary)]">${c.symbol}</span>
+            <span class="${c.verified ? 'text-[var(--success)]' : 'text-[var(--warning)]'}">${c.verified ? '✓ 已匹配' : '⚠ 待驗證'}</span>
+          </div>
           <div class="text-xs text-[var(--muted-foreground)] pt-1 border-t border-[var(--border)]">
             待同步真實行情與 1 年回測分數（請點上方複製同步指令貼回對話）
           </div>
@@ -606,11 +625,27 @@
 
       grid.innerHTML = baseCards + customCards;
 
-      grid.querySelectorAll(".kpi-card").forEach(btn => {
-        btn.addEventListener("click", () => {
-          selectedSymbol = btn.dataset.sym;
+      grid.querySelectorAll(".kpi-card").forEach(card => {
+        card.addEventListener("click", () => {
+          selectedSymbol = card.dataset.sym;
           renderKPIs();
           renderDetail();
+        });
+      });
+
+      grid.querySelectorAll(".rm-base").forEach(btn => {
+        btn.addEventListener("click", e => {
+          e.stopPropagation();
+          const sym = btn.dataset.rmBase;
+          if (TARGETS.filter(t => !hiddenTargets.includes(t.symbol)).length <= 1) {
+            showFeedback("⚠️ 至少需保留 1 檔核心標的以便顯示下方圖表分析。", "warn");
+            return;
+          }
+          if (!hiddenTargets.includes(sym)) hiddenTargets.push(sym);
+          saveState();
+          renderKPIs();
+          renderDetail();
+          showFeedback(`已從畫面移除 ${sym}（點上方「複製同步指令」可同步更新 watchlist.json，或點「↺ 復原」恢復）。`, "ok");
         });
       });
 
@@ -618,7 +653,7 @@
         btn.addEventListener("click", () => {
           const sym = btn.dataset.rm;
           customStocks = customStocks.filter(x => x.symbol !== sym);
-          saveCustomStocks();
+          saveState();
           renderKPIs();
         });
       });
@@ -1036,24 +1071,75 @@
       });
     });
 
-    // Custom stock form & quick-add listeners
+    // Custom stock autocomplete, validation & restore listeners
+    const symInput = document.getElementById("input-symbol");
+    const nameInput = document.getElementById("input-name");
+    const sugBox = document.getElementById("stock-suggestions");
+
+    function renderSuggestions(q) {
+      const matches = findDirectoryMatches(q);
+      if (!q.trim() || !matches.length) {
+        sugBox.classList.add("hidden");
+        sugBox.innerHTML = "";
+        return;
+      }
+      sugBox.innerHTML = matches.map(m => `
+        <button type="button" data-ssym="${m.symbol}" data-sname="${m.name}" class="sug-item w-full text-left px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between gap-2 cursor-pointer text-xs">
+          <span class="font-semibold text-[var(--foreground)]">${m.name}</span>
+          <span class="font-mono text-[var(--primary)]">${m.symbol}</span>
+        </button>
+      `).join("");
+      sugBox.classList.remove("hidden");
+      sugBox.querySelectorAll(".sug-item").forEach(btn => {
+        btn.addEventListener("click", () => {
+          symInput.value = btn.dataset.ssym;
+          nameInput.value = btn.dataset.sname;
+          sugBox.classList.add("hidden");
+          showFeedback(`✅ 已選取匹配標的：${btn.dataset.ssym}（${btn.dataset.sname}），按「驗證並加入」即可新增。`, "ok");
+        });
+      });
+    }
+
+    symInput.addEventListener("input", () => {
+      renderSuggestions(symInput.value);
+      if (!symInput.value.trim()) showFeedback("", "ok");
+    });
+    document.addEventListener("click", e => {
+      if (!e.target.closest("#add-stock-form")) sugBox.classList.add("hidden");
+    });
+
     document.getElementById("add-stock-form").addEventListener("submit", e => {
       e.preventDefault();
-      const symEl = document.getElementById("input-symbol");
-      const nameEl = document.getElementById("input-name");
-      addCustomStock(symEl.value, nameEl.value);
-      symEl.value = "";
-      nameEl.value = "";
+      sugBox.classList.add("hidden");
+      if (addCustomStock(symInput.value, nameInput.value)) {
+        symInput.value = "";
+        nameInput.value = "";
+      }
     });
 
     document.querySelectorAll(".quick-add").forEach(btn => {
       btn.addEventListener("click", () => addCustomStock(btn.dataset.qsym, btn.dataset.qname));
     });
 
+    document.getElementById("restore-targets-btn").addEventListener("click", () => {
+      hiddenTargets = [];
+      saveState();
+      renderKPIs();
+      renderDetail();
+      showFeedback("✅ 已復原所有先前刪除的核心標的。", "ok");
+    });
+
     document.getElementById("copy-sync-btn").addEventListener("click", () => {
-      if (!customStocks.length) return;
-      const listStr = customStocks.map(x => `${x.symbol} ${x.name !== x.symbol ? x.name : ""}`.trim()).join("、");
-      const cmd = `請幫我把以下個股加入 watchlist.json 並更新真實數據、分數與 Dashboard：${listStr}`;
+      if (!customStocks.length && !hiddenTargets.length) return;
+      const acts = [];
+      if (customStocks.length) {
+        const addStr = customStocks.map(x => `${x.symbol} ${x.name !== x.symbol ? x.name : ""}`.trim()).join("、");
+        acts.push(`新增：${addStr}`);
+      }
+      if (hiddenTargets.length) {
+        acts.push(`移除：${hiddenTargets.join("、")}`);
+      }
+      const cmd = `請幫我更新 watchlist.json（${acts.join("；")}）並重跑真實數據、分數與 Dashboard`;
       const btn = document.getElementById("copy-sync-btn");
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(cmd).then(() => {
@@ -1067,7 +1153,7 @@
 
     function init() {
       renderKPIs();
-      renderSyncBanner();
+      saveState();
       renderSeriesToggles();
       renderGlobalsAndCorr();
       renderDailySummary();
