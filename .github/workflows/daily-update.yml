@@ -4,10 +4,19 @@ on:
   schedule:
     # 台灣時間週一至週五 14:30（UTC 06:30）台股盤後自動更新
     - cron: '30 6 * * 1-5'
+  push:
+    branches:
+      - main
+    paths:
+      - 'watchlist.json'
   workflow_dispatch: # 支援在 GitHub Actions 頁面一鍵手動立即更新
 
 permissions:
   contents: write
+
+concurrency:
+  group: update-dashboard
+  cancel-in-progress: false
 
 jobs:
   update-dashboard:
@@ -35,6 +44,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "Auto update Taiwan stock dashboard ($(date +'%Y-%m-%d'))"
+            git commit -m "Auto update Taiwan stock dashboard ($(TZ=Asia/Taipei date +'%Y-%m-%d %H:%M'))"
+            git pull --rebase origin main || true
             git push
           fi

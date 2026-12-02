@@ -19,6 +19,16 @@
       "symbol": "00918.TW",
       "name": "大華優利高填息30 (00918)",
       "overheat_bias": 4.0
+    },
+    {
+      "symbol": "2454.TW",
+      "name": "聯發科 (2454)",
+      "overheat_bias": 7.0
+    },
+    {
+      "symbol": "GOOG",
+      "name": "Alphabet / Google",
+      "overheat_bias": 6.0
     }
   ]
 }
