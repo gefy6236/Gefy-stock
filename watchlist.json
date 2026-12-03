@@ -19,6 +19,11 @@
       "symbol": "00918.TW",
       "name": "大華優利高填息30 (00918)",
       "overheat_bias": 4
+    },
+    {
+      "symbol": "00878.TW",
+      "name": "國泰永續高股息 (00878)",
+      "overheat_bias": 5
     }
   ],
   "schedule": {
