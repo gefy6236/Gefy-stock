@@ -20,5 +20,11 @@
       "name": "大華優利高填息30 (00918)",
       "overheat_bias": 4
     }
-  ]
+  ],
+  "schedule": {
+    "open_0900": true,
+    "intraday_interval_min": 60,
+    "post_market_tw": true,
+    "post_market_us": true
+  }
 }

@@ -155,9 +155,38 @@ def same_corr(tw_ret: pd.Series, other_df: pd.DataFrame) -> float:
     return round(float(valid.iloc[:, 0].corr(valid.iloc[:, 1])), 3) if len(valid) >= 15 else 0.0
 
 
+DEFAULT_SCHEDULE = {
+    "open_0900": True,
+    "intraday_interval_min": 60,
+    "post_market_tw": True,
+    "post_market_us": True,
+}
+
+
+def format_schedule_badge(cfg: dict) -> str:
+    parts = []
+    if cfg.get("open_0900", True):
+        parts.append("09:00開盤")
+    interval = int(cfg.get("intraday_interval_min", 60) or 0)
+    if interval > 0:
+        parts.append(f"盤中每{interval}分")
+    post = []
+    if cfg.get("post_market_tw", True):
+        post.append("台14:30")
+    if cfg.get("post_market_us", True):
+        post.append("美06:00")
+    if post:
+        parts.append("/".join(post))
+    return "⏰ " + ("・".join(parts) if parts else "僅手動更新")
+
+
 def main():
     with open(WATCHLIST_PATH, "r", encoding="utf-8") as f:
-        stocks = json.load(f).get("stocks", [])
+        wl_data = json.load(f)
+    stocks = wl_data.get("stocks", [])
+    schedule_cfg = dict(DEFAULT_SCHEDULE)
+    if isinstance(wl_data.get("schedule"), dict):
+        schedule_cfg.update(wl_data["schedule"])
 
     # Fetch global benchmarks
     gl_dfs = {}
@@ -174,6 +203,7 @@ def main():
 
     tw_now = datetime.now(timezone(timedelta(hours=8)))
     today_str = tw_now.strftime("%Y-%m-%d")
+    now_tw_str = tw_now.strftime("%Y-%m-%d %H:%M")
 
     close_map = {}
     for gsym in ["^SOX", "^TWII", "TSM"]:
@@ -299,7 +329,7 @@ def main():
         })
 
     # Build aligned 60D price table
-    hp = pd.DataFrame(close_map).sort_index().ffill().tail(60)
+    hp = pd.DataFrame(close_map).sort_index().ffill().bfill().tail(60)
     dates_js = [dt.strftime("%m-%d") for dt in hp.index]
     prices_js = {col: [round(float(v), 2) if pd.notna(v) else None for v in hp[col]] for col in hp.columns}
 
@@ -333,28 +363,54 @@ def main():
     with open(INDEX_HTML, "r", encoding="utf-8") as f:
         html = f.read()
 
+    sched_badge_text = format_schedule_badge(schedule_cfg)
+    below_60ma_cnt = sum(1 for t in targets_js if t["close"] < t["ma60"])
+    total_cnt = len(targets_js)
+    if below_60ma_cnt == total_cnt:
+        ma60_summary = f"全數 {total_cnt} 檔均在季線下，須防短線洗盤"
+    elif below_60ma_cnt == 0:
+        ma60_summary = f"全數 {total_cnt} 檔均站穩季線，順勢偏多留意過熱"
+    else:
+        ma60_summary = f"追蹤 {total_cnt} 檔中有 {below_60ma_cnt} 檔位於季線下，留意強弱分化"
+
+    us_last_date = gl_dfs["^SOX"].index[-1].strftime("%m/%d") if "^SOX" in gl_dfs else tw_now.strftime("%m/%d")
+
     html = re.sub(
-        r'(<span class="text-xs px-2\.5 py-0\.5 rounded-full bg-\[var\(--secondary\)\] text-\[var\(--secondary-foreground\)\] font-mono">)[^<]+(</span>)',
-        rf'\g<1>{today_str}\g<2>',
+        r'(<span id="header-date-badge"[^>]*>)[^<]+(</span>)|(<span class="text-xs px-2\.5 py-0\.5 rounded-full bg-\[var\(--secondary\)\] text-\[var\(--secondary-foreground\)\] font-mono">)[^<]+(</span>)',
+        lambda m: (f"{m.group(1)}{today_str}{m.group(2)}" if m.group(1) else f"{m.group(3)}{today_str}{m.group(4)}"),
         html,
         count=1,
     )
-    html = re.sub(r'日線最新：[^<]+', f'日線最新：{tw_last_date}（自動更新：{today_str}）', html, count=1)
     html = re.sub(
-        r'美10年債 <strong>[^<]+</strong>、美元台幣 <strong>[^<]+</strong>',
-        f'美10年債 <strong>{tnx_close:.2f}%</strong>、美元台幣 <strong>{twd_close:.2f}</strong>',
+        r'(<button id="schedule-badge"[^>]*>)[^<]+(</button>)',
+        lambda m: f"{m.group(1)}{sched_badge_text}{m.group(2)}",
         html,
         count=1,
     )
-    html = re.sub(r'const DATES = \[[^\n]+\];', f'const DATES = {json.dumps(dates_js, ensure_ascii=False)};', html, count=1)
-    html = re.sub(r'const PRICES = \{[^\n]+\};', f'const PRICES = {json.dumps(prices_js, ensure_ascii=False)};', html, count=1)
-    html = re.sub(r'const TARGETS = \[[^\n]+\];', f'const TARGETS = {json.dumps(targets_js, ensure_ascii=False)};', html, count=1)
-    html = re.sub(r'const GLOBALS = \[[^\n]+\];', f'const GLOBALS = {json.dumps(globals_js, ensure_ascii=False)};', html, count=1)
+    html = re.sub(r'日線最新：[^<]+', lambda _: f'日線最新：{tw_last_date}（自動更新：{now_tw_str}）', html, count=1)
+    html = re.sub(
+        r'美10年債 <strong>[^<]+</strong>、美元台幣 <strong>[^<]+</strong>[^<]*',
+        lambda _: f'美10年債 <strong>{tnx_close:.2f}%</strong>、美元台幣 <strong>{twd_close:.2f}</strong>，{ma60_summary}',
+        html,
+        count=1,
+    )
+    html = re.sub(
+        r'國際基準與總經儀表（[^）]+）',
+        lambda _: f'國際基準與總經儀表（{us_last_date}）',
+        html,
+        count=1,
+    )
+    html = re.sub(r'const DATES = \[[^\n]*\];', lambda _: f'const DATES = {json.dumps(dates_js, ensure_ascii=False)};', html, count=1)
+    html = re.sub(r'const PRICES = \{[^\n]*\};', lambda _: f'const PRICES = {json.dumps(prices_js, ensure_ascii=False)};', html, count=1)
+    html = re.sub(r'const TARGETS = \[[^\n]*\];', lambda _: f'const TARGETS = {json.dumps(targets_js, ensure_ascii=False)};', html, count=1)
+    html = re.sub(r'const GLOBALS = \[[^\n]*\];', lambda _: f'const GLOBALS = {json.dumps(globals_js, ensure_ascii=False)};', html, count=1)
+    html = re.sub(r'const LAST_UPDATED_TW = "[^"]*";', lambda _: f'const LAST_UPDATED_TW = "{now_tw_str}";', html, count=1)
+    html = re.sub(r'const SCHEDULE_CFG = \{[^\n]*\};', lambda _: f'const SCHEDULE_CFG = {json.dumps(schedule_cfg, ensure_ascii=False)};', html, count=1)
 
     with open(INDEX_HTML, "w", encoding="utf-8") as f:
         f.write(html)
 
-    print(f"[OK] Updated index.html for {today_str} ({len(targets_js)} stocks)")
+    print(f"[OK] Updated index.html for {now_tw_str} ({len(targets_js)} stocks, schedule={sched_badge_text})")
 
 
 if __name__ == "__main__":
