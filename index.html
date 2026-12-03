@@ -109,6 +109,13 @@
         </div>
       </div>
 
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+        <span class="text-[var(--muted-foreground)]">
+          👨‍👩‍👧‍👦 <strong class="text-[var(--foreground)]">讓家人也當管理員：</strong>點右側複製連結私下傳給家人，點開即自動開通並清除網址列 Token（建議傳完收回訊息）
+        </span>
+        <button id="gh-share-link-btn" type="button" class="px-3 py-1.5 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:border-[var(--primary)] font-semibold cursor-pointer whitespace-nowrap">🔗 複製家人一鍵授權連結</button>
+      </div>
+
       <div id="admin-status" class="hidden px-2.5 py-1.5 rounded-lg"></div>
 
       <!-- Configurable Auto-Update Frequency -->
@@ -1665,6 +1672,32 @@
       }
     });
 
+    const shareLinkBtn = document.getElementById("gh-share-link-btn");
+    if (shareLinkBtn) {
+      shareLinkBtn.addEventListener("click", () => {
+        const val = patInput.value.trim() || getSavedPat();
+        if (!val) {
+          showAdminStatus("❌ 請先貼上並儲存 Token，才能產生家人一鍵授權連結。", "error");
+          return;
+        }
+        setSavedPat(val);
+        const baseUrl = window.location.protocol.startsWith("http")
+          ? `${window.location.origin}${window.location.pathname}`
+          : `https://${GH_REPO_OWNER}.github.io/${GH_REPO_NAME}/`;
+        const inviteUrl = `${baseUrl}#pat=${encodeURIComponent(val)}`;
+        const doneMsg = "✅ 已複製家人一鍵授權連結！私下傳給家人點開即自動變成管理員並清除網址列（建議傳完收回訊息）。";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(inviteUrl).then(() => {
+            shareLinkBtn.textContent = "✅ 已複製授權連結";
+            showAdminStatus(doneMsg, "ok");
+            setTimeout(() => { shareLinkBtn.textContent = "🔗 複製家人一鍵授權連結"; }, 2500);
+          }).catch(() => { prompt("請複製以下家人一鍵授權連結（私下傳送）：", inviteUrl); });
+        } else {
+          prompt("請複製以下家人一鍵授權連結（私下傳送）：", inviteUrl);
+        }
+      });
+    }
+
     // Custom stock autocomplete, validation & restore listeners
     const symInput = document.getElementById("input-symbol");
     const nameInput = document.getElementById("input-name");
@@ -1766,8 +1799,24 @@
       }
     }
 
+    function importPatFromHash() {
+      const rawHash = (window.location.hash || "").replace(/^#/, "");
+      if (!rawHash) return;
+      const params = new URLSearchParams(rawHash);
+      const token = (params.get("pat") || "").trim();
+      if (!token) return;
+      try { localStorage.setItem(GH_PAT_KEY, token); } catch (_) {}
+      try {
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch (_) {
+        window.location.hash = "";
+      }
+      showFeedback("🎉 已自動開通家人管理員權限！現在可直接新增／刪除股票並點「☁️ 立即雲端同步」（網址列 Token 已自動清除）。", "ok");
+    }
+
     function init() {
       initTheme();
+      importPatFromHash();
       reconcilePendingChanges();
       updateAdminUi();
       applyScheduleToUi(SCHEDULE_CFG);
